@@ -1,0 +1,78 @@
+services:
+  api:
+    build: .
+    # .env is optional: `docker compose up` works on a fresh checkout with the defaults below.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nutribot}:${POSTGRES_PASSWORD:-nutribot}@db:5432/${POSTGRES_DB:-nutribot}
+      REDIS_URL: redis://redis:6379/0
+      EMAIL_DISPATCH_MODE: celery
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # DEVELOPMENT ONLY (see docker-compose.prod.yml for deployment): applies migrations on
+    # every start and reloads on code changes. Without JWT_SECRET_KEY set, tokens are signed
+    # with an ephemeral per-process secret, so a reload signs everyone out.
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload"
+    volumes:
+      - ./app:/app/app:ro
+      - ./migrations:/app/migrations:ro
+
+  worker:
+    build: .
+    # .env is optional: `docker compose up` works on a fresh checkout with the defaults below.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nutribot}:${POSTGRES_PASSWORD:-nutribot}@db:5432/${POSTGRES_DB:-nutribot}
+      REDIS_URL: redis://redis:6379/0
+      EMAIL_DISPATCH_MODE: celery
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO"]
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # The web app. Open http://localhost:3000 . It serves the site and proxies /api and /health to
+  # the api service, so Google sign-in works from a single origin.
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-3000}:8080"
+    depends_on:
+      - api
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nutribot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nutribot}
+      POSTGRES_DB: ${POSTGRES_DB:-nutribot}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -1,0 +1,6385 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "NutriBot API",
+  "description": "\nNutriBot backend: nutrition, meal, exercise and weight tracking.\n\nAll business endpoints live under `/api/v1`. Authenticate with a bearer access token\n(`Authorization: Bearer <token>`). Errors use a consistent envelope:\n`{\"error\": {\"code\", \"message\", \"details\", \"request_id\"}}`.\n",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/health": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Liveness probe",
+    "description": "Returns 200 if the process is up. Does not touch any dependency.",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health/db": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Database connectivity probe",
+    "description": "Runs ``SELECT 1`` against PostgreSQL; 503 if the database cannot be reached.",
+    "operationId": "health_db_health_db_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Dependency unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health/redis": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Redis connectivity probe",
+    "description": "Pings Redis; 503 if it cannot be reached.",
+    "operationId": "health_redis_health_redis_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Dependency unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/register": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Create an account with email and password",
+    "description": "Creates the account, sends an email-verification link and signs the user in.",
+    "operationId": "register_api_v1_auth_register_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthResponse"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/login": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Sign in with email and password",
+    "operationId": "login_api_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/refresh": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Exchange a refresh token for a new token pair",
+    "description": "Refresh tokens are single-use. The old one is invalidated; presenting it again revokes the whole session as a theft precaution.",
+    "operationId": "refresh_api_v1_auth_refresh_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefreshRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenPair"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/logout": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "End this session",
+    "description": "Revokes the session identified by the refresh token. If an access token is also sent, it stops working immediately too. Always 204, even for unknown tokens.",
+    "operationId": "logout_api_v1_auth_logout_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LogoutRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/auth/logout-all": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "End every session on every device",
+    "operationId": "logout_all_api_v1_auth_logout_all_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/auth/change-password": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Change password",
+    "description": "Signs out all other sessions and returns a fresh token pair for this one.",
+    "operationId": "change_password_api_v1_auth_change_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangePasswordRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenPair"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request / business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/auth/forgot-password": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Request a password-reset email",
+    "description": "Always responds the same way, so it can't be used to discover registered emails.",
+    "operationId": "forgot_password_api_v1_auth_forgot_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ForgotPasswordRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MessageResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/reset-password": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Set a new password using an emailed token",
+    "description": "Signs out all existing sessions. The user must log in again afterwards.",
+    "operationId": "reset_password_api_v1_auth_reset_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResetPasswordRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MessageResponse"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request / business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/verify-email": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Confirm an email address using an emailed token",
+    "operationId": "verify_email_api_v1_auth_verify_email_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VerifyEmailRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MessageResponse"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request / business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/resend-verification": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Send the verification email again",
+    "operationId": "resend_verification_api_v1_auth_resend_verification_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/auth/google": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Continue with Google (ID token)",
+    "description": "For web/mobile clients using Google Identity Services. The ID token is verified server-side (signature, issuer, audience, expiry, verified email); profile data sent by the client is never trusted. Finds the linked account, links by verified email, or creates a new account, then issues NutriBot tokens.",
+    "operationId": "google_sign_in_api_v1_auth_google_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GoogleSignInRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Dependency unavailable or feature not configured",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/google/login": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Start the Google redirect flow",
+    "description": "Redirects the browser to Google (authorization code + PKCE + state + nonce) and sets a short-lived HttpOnly cookie that binds the flow to this browser.",
+    "operationId": "google_login_api_v1_auth_google_login_get",
+    "responses": {
+     "302": {
+      "description": "Successful Response"
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Dependency unavailable or feature not configured",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/google/callback": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Finish the Google redirect flow",
+    "description": "Google redirects here with `code` and `state`. The state must match the cookie set by `/login` and is single-use. Returns NutriBot tokens as JSON.",
+    "operationId": "google_callback_api_v1_auth_google_callback_get",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 256
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "name": "code",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 2048
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Code"
+      }
+     },
+     {
+      "name": "error",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 128
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Error"
+      }
+     },
+     {
+      "name": "nutribot_oauth_state",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Nutribot Oauth State"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthResponse"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request / business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Dependency unavailable or feature not configured",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users/me": {
+   "get": {
+    "tags": [
+     "users"
+    ],
+    "summary": "Get the current user",
+    "operationId": "get_me_api_v1_users_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "users"
+    ],
+    "summary": "Update the current user",
+    "operationId": "update_me_api_v1_users_me_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/profile": {
+   "get": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "Get my profile",
+    "operationId": "get_profile_api_v1_profile_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "Create or replace my profile",
+    "description": "Targets are calculated server-side unless `manual_targets` is supplied.",
+    "operationId": "put_profile_api_v1_profile_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileUpsertRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Profile created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "Update part of my profile",
+    "operationId": "patch_profile_api_v1_profile_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfilePatchRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/profile/recommend-targets": {
+   "post": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "Preview calculated targets (nothing is saved)",
+    "operationId": "recommend_targets_api_v1_profile_recommend_targets_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileFields"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecommendationRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/profile/apply-recommended-targets": {
+   "post": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "Discard manual targets and use calculated ones",
+    "operationId": "apply_recommended_api_v1_profile_apply_recommended_targets_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/foods": {
+   "get": {
+    "tags": [
+     "foods"
+    ],
+    "summary": "Search foods",
+    "operationId": "list_foods_api_v1_foods_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Words in the name or brand",
+       "title": "Q"
+      },
+      "description": "Words in the name or brand"
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "global",
+        "mine"
+       ],
+       "type": "string",
+       "description": "all, global (catalogue) or mine",
+       "default": "all",
+       "title": "Scope"
+      },
+      "description": "all, global (catalogue) or mine"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100000,
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FoodList"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "foods"
+    ],
+    "summary": "Create a custom food (nutrients per 100 g)",
+    "operationId": "create_food_api_v1_foods_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FoodCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FoodRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/foods/{food_id}": {
+   "get": {
+    "tags": [
+     "foods"
+    ],
+    "summary": "Get a food",
+    "operationId": "get_food_api_v1_foods__food_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "food_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Food Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FoodRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "foods"
+    ],
+    "summary": "Update one of my custom foods",
+    "operationId": "update_food_api_v1_foods__food_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "food_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Food Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FoodUpdateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FoodRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "foods"
+    ],
+    "summary": "Archive one of my custom foods",
+    "description": "Past meals keep their recorded nutrients; the food stops appearing in search.",
+    "operationId": "archive_food_api_v1_foods__food_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "food_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Food Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/meals": {
+   "post": {
+    "tags": [
+     "meals"
+    ],
+    "summary": "Log a meal",
+    "description": "Send food ids and amounts only; nutrient values are calculated by the server.",
+    "operationId": "create_meal_api_v1_meals_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MealCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MealRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "meals"
+    ],
+    "summary": "List my meals for a day or a date range",
+    "description": "Days are in your profile timezone. With no dates, returns today.",
+    "operationId": "list_meals_api_v1_meals_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "start_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "First local day (inclusive)",
+       "title": "Start Date"
+      },
+      "description": "First local day (inclusive)"
+     },
+     {
+      "name": "end_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Last local day (inclusive)",
+       "title": "End Date"
+      },
+      "description": "Last local day (inclusive)"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100000,
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MealList"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/meals/{meal_id}": {
+   "get": {
+    "tags": [
+     "meals"
+    ],
+    "summary": "Get a meal",
+    "operationId": "get_meal_api_v1_meals__meal_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "meal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Meal Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MealRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "meals"
+    ],
+    "summary": "Update a meal",
+    "description": "Sending `items` replaces all items and recalculates their nutrients.",
+    "operationId": "update_meal_api_v1_meals__meal_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "meal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Meal Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MealUpdateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MealRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "meals"
+    ],
+    "summary": "Delete a meal",
+    "operationId": "delete_meal_api_v1_meals__meal_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "meal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Meal Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/water": {
+   "post": {
+    "tags": [
+     "water"
+    ],
+    "summary": "Log water intake",
+    "operationId": "add_water_api_v1_water_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WaterCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WaterEntryRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "water"
+    ],
+    "summary": "Water logged on a day (default today, in your timezone)",
+    "operationId": "water_for_day_api_v1_water_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Local day",
+       "title": "Date"
+      },
+      "description": "Local day"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WaterDayRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/water/{entry_id}": {
+   "delete": {
+    "tags": [
+     "water"
+    ],
+    "summary": "Delete a water entry",
+    "operationId": "delete_water_api_v1_water__entry_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/summary/daily": {
+   "get": {
+    "tags": [
+     "summary"
+    ],
+    "summary": "Daily nutrition summary",
+    "description": "Totals for one local day against the profile targets. Defaults to today.",
+    "operationId": "daily_summary_api_v1_summary_daily_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Local day",
+       "title": "Date"
+      },
+      "description": "Local day"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DailySummary"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/weight": {
+   "post": {
+    "tags": [
+     "weight"
+    ],
+    "summary": "Log a weight reading",
+    "description": "Does not change the weight in your profile (which drives calorie targets); see `profile_weight_out_of_date` on the trend endpoint.",
+    "operationId": "log_weight_api_v1_weight_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WeightCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WeightEntryRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "weight"
+    ],
+    "summary": "List weight readings (default: last 30 days)",
+    "operationId": "list_weight_api_v1_weight_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "start_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start Date"
+      }
+     },
+     {
+      "name": "end_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End Date"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100000,
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WeightList"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/weight/trend": {
+   "get": {
+    "tags": [
+     "weight"
+    ],
+    "summary": "Weight trend over the last N days",
+    "description": "One point per day (latest reading), an exponentially smoothed trend, change, weekly rate and progress towards the target weight in your profile.",
+    "operationId": "weight_trend_api_v1_weight_trend_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 365,
+       "minimum": 7,
+       "default": 30,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WeightTrend"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/weight/{entry_id}": {
+   "get": {
+    "tags": [
+     "weight"
+    ],
+    "summary": "Get a reading",
+    "operationId": "get_weight_api_v1_weight__entry_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WeightEntryRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "weight"
+    ],
+    "summary": "Correct a reading",
+    "operationId": "update_weight_api_v1_weight__entry_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WeightUpdateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WeightEntryRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "weight"
+    ],
+    "summary": "Delete a reading",
+    "operationId": "delete_weight_api_v1_weight__entry_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/exercise/activities": {
+   "get": {
+    "tags": [
+     "exercise"
+    ],
+    "summary": "Activities that calories can be estimated for",
+    "operationId": "list_activities_api_v1_exercise_activities_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ActivityRead"
+         },
+         "type": "array",
+         "title": "Response List Activities Api V1 Exercise Activities Get"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/exercise": {
+   "post": {
+    "tags": [
+     "exercise"
+    ],
+    "summary": "Log exercise",
+    "description": "Give `calories_burned` to record your own figure (`calories_source: user_entered`), or an `activity` to have calories estimated from your body weight (`estimated`).",
+    "operationId": "log_exercise_api_v1_exercise_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExerciseCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExerciseRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "exercise"
+    ],
+    "summary": "List exercise for a day or date range (default: today)",
+    "operationId": "list_exercise_api_v1_exercise_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "start_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start Date"
+      }
+     },
+     {
+      "name": "end_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End Date"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100000,
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExerciseList"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/exercise/{entry_id}": {
+   "get": {
+    "tags": [
+     "exercise"
+    ],
+    "summary": "Get an entry",
+    "operationId": "get_exercise_api_v1_exercise__entry_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExerciseRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "exercise"
+    ],
+    "summary": "Update an entry",
+    "operationId": "update_exercise_api_v1_exercise__entry_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExerciseUpdateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExerciseRead"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "exercise"
+    ],
+    "summary": "Delete an entry",
+    "operationId": "delete_exercise_api_v1_exercise__entry_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/dashboard": {
+   "get": {
+    "tags": [
+     "dashboard"
+    ],
+    "summary": "Home-screen dashboard",
+    "description": "Everything a home screen needs in one call: the nutrition summary and water for a day (default today, in your timezone), exercise totals, the weight trend, and a week view with averages, on-target days and your logging streak.",
+    "operationId": "get_dashboard_api_v1_dashboard_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Local day; default today",
+       "title": "Date"
+      },
+      "description": "Local day; default today"
+     },
+     {
+      "name": "week_days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 31,
+       "minimum": 3,
+       "default": 7,
+       "title": "Week Days"
+      }
+     },
+     {
+      "name": "weight_days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 365,
+       "minimum": 7,
+       "default": 30,
+       "title": "Weight Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Dashboard"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not authenticated or invalid token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation failed or business rule violated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "ActivityLevel": {
+    "type": "string",
+    "enum": [
+     "sedentary",
+     "light",
+     "moderate",
+     "very_active",
+     "athlete"
+    ],
+    "title": "ActivityLevel"
+   },
+   "ActivityRead": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "met": {
+      "type": "number",
+      "title": "Met"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "met"
+    ],
+    "title": "ActivityRead"
+   },
+   "AdvisoryRead": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "AdvisoryRead"
+   },
+   "AuthResponse": {
+    "properties": {
+     "user": {
+      "$ref": "#/components/schemas/UserRead"
+     },
+     "tokens": {
+      "$ref": "#/components/schemas/TokenPair"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user",
+     "tokens"
+    ],
+    "title": "AuthResponse"
+   },
+   "CaloriesSource": {
+    "type": "string",
+    "enum": [
+     "user_entered",
+     "estimated"
+    ],
+    "title": "CaloriesSource"
+   },
+   "ChangePasswordRequest": {
+    "properties": {
+     "current_password": {
+      "type": "string",
+      "maxLength": 1024,
+      "format": "password",
+      "title": "Current Password",
+      "writeOnly": true
+     },
+     "new_password": {
+      "type": "string",
+      "format": "password",
+      "title": "New Password",
+      "writeOnly": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "ChangePasswordRequest"
+   },
+   "DailySummary": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "meal_count": {
+      "type": "integer",
+      "title": "Meal Count"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/Nutrients"
+     },
+     "targets": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MacroTargets"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "From the nutrition profile; null until a profile exists"
+     },
+     "remaining": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Nutrients"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "targets minus totals; negative means the target was exceeded"
+     },
+     "calorie_percent_of_target": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calorie Percent Of Target"
+     },
+     "by_meal_type": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/MealTypeTotals"
+      },
+      "propertyNames": {
+       "$ref": "#/components/schemas/MealType"
+      },
+      "type": "object",
+      "title": "By Meal Type"
+     },
+     "water": {
+      "$ref": "#/components/schemas/WaterSummary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "timezone",
+     "meal_count",
+     "totals",
+     "targets",
+     "remaining",
+     "calorie_percent_of_target",
+     "by_meal_type",
+     "water"
+    ],
+    "title": "DailySummary"
+   },
+   "Dashboard": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/DashboardProfile"
+     },
+     "today": {
+      "$ref": "#/components/schemas/DailySummary",
+      "description": "Nutrition summary for `date`"
+     },
+     "exercise_today": {
+      "$ref": "#/components/schemas/ExerciseTotals"
+     },
+     "net_calories": {
+      "type": "number",
+      "title": "Net Calories",
+      "description": "Calories eaten minus exercise calories burned that day. Informational: calorie targets already include your activity level, so don't add this back."
+     },
+     "weight": {
+      "$ref": "#/components/schemas/WeightTrend",
+      "description": "Always as of now, regardless of `date`"
+     },
+     "week": {
+      "$ref": "#/components/schemas/WeekView"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "timezone",
+     "profile",
+     "today",
+     "exercise_today",
+     "net_calories",
+     "weight",
+     "week"
+    ],
+    "title": "Dashboard"
+   },
+   "DashboardProfile": {
+    "properties": {
+     "has_profile": {
+      "type": "boolean",
+      "title": "Has Profile"
+     },
+     "goal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Goal"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "target_source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TargetSource"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "targets": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MacroTargets"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "has_profile",
+     "goal",
+     "target_source",
+     "targets"
+    ],
+    "title": "DashboardProfile"
+   },
+   "ErrorBody": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code",
+      "examples": [
+       "USER_NOT_FOUND"
+      ]
+     },
+     "message": {
+      "type": "string",
+      "title": "Message",
+      "examples": [
+       "User not found"
+      ]
+     },
+     "details": {
+      "anyOf": [
+       {},
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ErrorBody"
+   },
+   "ErrorResponse": {
+    "properties": {
+     "error": {
+      "$ref": "#/components/schemas/ErrorBody"
+     }
+    },
+    "type": "object",
+    "required": [
+     "error"
+    ],
+    "title": "ErrorResponse",
+    "description": "Consistent error envelope returned by every failing endpoint."
+   },
+   "ExerciseCreateRequest": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "Free text; defaults to the activity's label"
+     },
+     "activity": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activity",
+      "description": "Key from GET /exercise/activities; used to estimate calories"
+     },
+     "duration_min": {
+      "type": "integer",
+      "maximum": 1440.0,
+      "minimum": 1.0,
+      "title": "Duration Min"
+     },
+     "sets": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sets"
+     },
+     "reps": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 10000.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reps"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg",
+      "description": "Weight lifted"
+     },
+     "calories_burned": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 20000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calories Burned",
+      "description": "Your own figure (e.g. from a watch); omit to estimate from `activity`"
+     },
+     "performed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Performed At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "duration_min"
+    ],
+    "title": "ExerciseCreateRequest"
+   },
+   "ExerciseList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExerciseRead"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/ExerciseTotals",
+      "description": "Across the whole requested range, not just this page"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset",
+     "totals"
+    ],
+    "title": "ExerciseList"
+   },
+   "ExerciseRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "activity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activity"
+     },
+     "duration_min": {
+      "type": "integer",
+      "title": "Duration Min"
+     },
+     "sets": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sets"
+     },
+     "reps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reps"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "calories_burned": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calories Burned"
+     },
+     "calories_source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CaloriesSource"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "'user_entered' = your figure; 'estimated' = MET formula; null = unknown"
+     },
+     "performed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Performed At"
+     },
+     "local_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Local Date"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "activity",
+     "duration_min",
+     "sets",
+     "reps",
+     "weight_kg",
+     "calories_burned",
+     "calories_source",
+     "performed_at",
+     "local_date"
+    ],
+    "title": "ExerciseRead"
+   },
+   "ExerciseTotals": {
+    "properties": {
+     "entries": {
+      "type": "integer",
+      "title": "Entries"
+     },
+     "duration_min": {
+      "type": "integer",
+      "title": "Duration Min"
+     },
+     "calories_burned": {
+      "type": "number",
+      "title": "Calories Burned",
+      "description": "Estimated + entered"
+     },
+     "calories_estimated": {
+      "type": "number",
+      "title": "Calories Estimated"
+     },
+     "calories_user_entered": {
+      "type": "number",
+      "title": "Calories User Entered"
+     },
+     "entries_without_calories": {
+      "type": "integer",
+      "title": "Entries Without Calories"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entries",
+     "duration_min",
+     "calories_burned",
+     "calories_estimated",
+     "calories_user_entered",
+     "entries_without_calories"
+    ],
+    "title": "ExerciseTotals"
+   },
+   "ExerciseUpdateRequest": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "activity": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activity"
+     },
+     "duration_min": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1440.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Min"
+     },
+     "sets": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sets"
+     },
+     "reps": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 10000.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reps"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "calories_burned": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 20000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calories Burned"
+     },
+     "performed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Performed At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ExerciseUpdateRequest",
+    "description": "Partial update. ``calories_burned: null`` drops your figure (re-estimated if possible)."
+   },
+   "FoodCreateRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "brand": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand"
+     },
+     "serving_size": {
+      "type": "number",
+      "maximum": 10000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Serving Size",
+      "examples": [
+       1
+      ]
+     },
+     "serving_unit": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Serving Unit",
+      "examples": [
+       "piece"
+      ]
+     },
+     "grams_per_serving": {
+      "type": "number",
+      "maximum": 10000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Grams Per Serving",
+      "examples": [
+       40
+      ]
+     },
+     "calories": {
+      "type": "number",
+      "maximum": 1000.0,
+      "minimum": 0.0,
+      "title": "Calories",
+      "description": "kcal per 100 g"
+     },
+     "protein_g": {
+      "type": "number",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Protein G",
+      "description": "per 100 g"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Carbohydrates G",
+      "description": "per 100 g"
+     },
+     "fat_g": {
+      "type": "number",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Fat G",
+      "description": "per 100 g"
+     },
+     "fiber_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiber G"
+     },
+     "sugar_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sugar G"
+     },
+     "sodium_mg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sodium Mg"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "serving_size",
+     "serving_unit",
+     "grams_per_serving",
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g"
+    ],
+    "title": "FoodCreateRequest"
+   },
+   "FoodList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FoodRead"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "FoodList"
+   },
+   "FoodRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "brand": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand"
+     },
+     "source": {
+      "$ref": "#/components/schemas/FoodSource"
+     },
+     "is_custom": {
+      "type": "boolean",
+      "title": "Is Custom",
+      "description": "True for foods the current user created",
+      "default": false
+     },
+     "serving_size": {
+      "type": "number",
+      "title": "Serving Size"
+     },
+     "serving_unit": {
+      "type": "string",
+      "title": "Serving Unit"
+     },
+     "grams_per_serving": {
+      "type": "number",
+      "title": "Grams Per Serving"
+     },
+     "calories": {
+      "type": "number",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "fiber_g": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiber G"
+     },
+     "sugar_g": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sugar G"
+     },
+     "sodium_mg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sodium Mg"
+     },
+     "is_archived": {
+      "type": "boolean",
+      "title": "Is Archived"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "brand",
+     "source",
+     "serving_size",
+     "serving_unit",
+     "grams_per_serving",
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "fiber_g",
+     "sugar_g",
+     "sodium_mg",
+     "is_archived",
+     "updated_at"
+    ],
+    "title": "FoodRead"
+   },
+   "FoodSource": {
+    "type": "string",
+    "enum": [
+     "seed",
+     "user",
+     "import"
+    ],
+    "title": "FoodSource"
+   },
+   "FoodUpdateRequest": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "brand": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand"
+     },
+     "serving_size": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 10000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serving Size"
+     },
+     "serving_unit": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 20,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serving Unit"
+     },
+     "grams_per_serving": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 10000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grams Per Serving"
+     },
+     "calories": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calories"
+     },
+     "protein_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fat G"
+     },
+     "fiber_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiber G"
+     },
+     "sugar_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sugar G"
+     },
+     "sodium_mg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sodium Mg"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "FoodUpdateRequest"
+   },
+   "ForgotPasswordRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "ForgotPasswordRequest"
+   },
+   "Goal": {
+    "type": "string",
+    "enum": [
+     "fat_loss",
+     "maintenance",
+     "muscle_gain"
+    ],
+    "title": "Goal"
+   },
+   "GoogleSignInRequest": {
+    "properties": {
+     "id_token": {
+      "type": "string",
+      "maxLength": 8192,
+      "minLength": 20,
+      "title": "Id Token",
+      "description": "Google-issued JWT"
+     },
+     "nonce": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 256,
+        "minLength": 8
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nonce",
+      "description": "If the client passed a nonce to Google, send it so the token is bound to it"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id_token"
+    ],
+    "title": "GoogleSignInRequest",
+    "description": "A Google ID token obtained client-side (Google Identity Services / mobile SDK)."
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "HealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "title": "Status",
+      "default": "healthy",
+      "examples": [
+       "healthy"
+      ]
+     }
+    },
+    "type": "object",
+    "title": "HealthResponse"
+   },
+   "LoginRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 1024,
+      "format": "password",
+      "title": "Password",
+      "writeOnly": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginRequest"
+   },
+   "LogoutRequest": {
+    "properties": {
+     "refresh_token": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 20,
+      "title": "Refresh Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "refresh_token"
+    ],
+    "title": "LogoutRequest"
+   },
+   "MacroTargets": {
+    "properties": {
+     "calories": {
+      "type": "integer",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "water_ml": {
+      "type": "integer",
+      "title": "Water Ml"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "water_ml"
+    ],
+    "title": "MacroTargets"
+   },
+   "ManualTargetsInput": {
+    "properties": {
+     "calories": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "maximum": 1000.0,
+      "minimum": 0.0,
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "maximum": 2000.0,
+      "minimum": 0.0,
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "maximum": 1000.0,
+      "minimum": 0.0,
+      "title": "Fat G"
+     },
+     "water_ml": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 20000.0,
+        "minimum": 500.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Water Ml"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g"
+    ],
+    "title": "ManualTargetsInput",
+    "description": "Targets chosen by the user. Checked for sanity and flagged as a manual override."
+   },
+   "MealCreateRequest": {
+    "properties": {
+     "meal_type": {
+      "$ref": "#/components/schemas/MealType"
+     },
+     "eaten_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eaten At",
+      "description": "Timezone-aware timestamp; defaults to now"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MealItemInput"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Items"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "meal_type",
+     "items"
+    ],
+    "title": "MealCreateRequest"
+   },
+   "MealItemInput": {
+    "properties": {
+     "food_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Food Id"
+     },
+     "quantity_g": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 20000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity G",
+      "description": "Grams eaten"
+     },
+     "servings": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Servings",
+      "description": "Number of the food's own servings (e.g. 2 rotis); alternative to quantity_g"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "food_id"
+    ],
+    "title": "MealItemInput"
+   },
+   "MealItemRead": {
+    "properties": {
+     "calories": {
+      "type": "number",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "fiber_g": {
+      "type": "number",
+      "title": "Fiber G"
+     },
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "food_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Food Id"
+     },
+     "food_name": {
+      "type": "string",
+      "title": "Food Name"
+     },
+     "quantity_g": {
+      "type": "number",
+      "title": "Quantity G"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "fiber_g",
+     "id",
+     "food_id",
+     "food_name",
+     "quantity_g"
+    ],
+    "title": "MealItemRead"
+   },
+   "MealList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MealRead"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "MealList"
+   },
+   "MealRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "meal_type": {
+      "$ref": "#/components/schemas/MealType"
+     },
+     "eaten_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Eaten At"
+     },
+     "local_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Local Date"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MealItemRead"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/Nutrients"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "meal_type",
+     "eaten_at",
+     "local_date",
+     "notes",
+     "items",
+     "totals",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "MealRead"
+   },
+   "MealType": {
+    "type": "string",
+    "enum": [
+     "breakfast",
+     "lunch",
+     "dinner",
+     "snack"
+    ],
+    "title": "MealType"
+   },
+   "MealTypeTotals": {
+    "properties": {
+     "calories": {
+      "type": "number",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "fiber_g": {
+      "type": "number",
+      "title": "Fiber G"
+     },
+     "meal_count": {
+      "type": "integer",
+      "title": "Meal Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "fiber_g",
+     "meal_count"
+    ],
+    "title": "MealTypeTotals"
+   },
+   "MealUpdateRequest": {
+    "properties": {
+     "meal_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MealType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "eaten_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eaten At"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "items": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/MealItemInput"
+        },
+        "type": "array",
+        "maxItems": 30,
+        "minItems": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Items"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "MealUpdateRequest",
+    "description": "Partial update. ``items``, when sent, replaces every item (nutrients are recalculated)."
+   },
+   "MessageResponse": {
+    "properties": {
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "message"
+    ],
+    "title": "MessageResponse"
+   },
+   "Nutrients": {
+    "properties": {
+     "calories": {
+      "type": "number",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "fiber_g": {
+      "type": "number",
+      "title": "Fiber G"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "fiber_g"
+    ],
+    "title": "Nutrients"
+   },
+   "ProfileFields": {
+    "properties": {
+     "date_of_birth": {
+      "type": "string",
+      "format": "date",
+      "title": "Date Of Birth"
+     },
+     "sex": {
+      "$ref": "#/components/schemas/Sex"
+     },
+     "height_cm": {
+      "type": "number",
+      "maximum": 250.0,
+      "minimum": 100.0,
+      "title": "Height Cm"
+     },
+     "weight_kg": {
+      "type": "number",
+      "maximum": 300.0,
+      "minimum": 30.0,
+      "title": "Weight Kg"
+     },
+     "activity_level": {
+      "$ref": "#/components/schemas/ActivityLevel"
+     },
+     "goal": {
+      "$ref": "#/components/schemas/Goal"
+     },
+     "target_weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 300.0,
+        "minimum": 30.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Weight Kg"
+     },
+     "timezone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone",
+      "description": "IANA name; defaults to UTC for new profiles"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "date_of_birth",
+     "sex",
+     "height_cm",
+     "weight_kg",
+     "activity_level",
+     "goal"
+    ],
+    "title": "ProfileFields"
+   },
+   "ProfilePatchRequest": {
+    "properties": {
+     "date_of_birth": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date Of Birth"
+     },
+     "sex": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Sex"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "height_cm": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 250.0,
+        "minimum": 100.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height Cm"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 300.0,
+        "minimum": 30.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "activity_level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ActivityLevel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "goal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Goal"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "target_weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 300.0,
+        "minimum": 30.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Weight Kg"
+     },
+     "timezone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone"
+     },
+     "manual_targets": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ManualTargetsInput"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ProfilePatchRequest"
+   },
+   "ProfileRead": {
+    "properties": {
+     "date_of_birth": {
+      "type": "string",
+      "format": "date",
+      "title": "Date Of Birth"
+     },
+     "age": {
+      "type": "integer",
+      "title": "Age"
+     },
+     "sex": {
+      "$ref": "#/components/schemas/Sex"
+     },
+     "height_cm": {
+      "type": "number",
+      "title": "Height Cm"
+     },
+     "weight_kg": {
+      "type": "number",
+      "title": "Weight Kg"
+     },
+     "bmi": {
+      "type": "number",
+      "title": "Bmi"
+     },
+     "activity_level": {
+      "$ref": "#/components/schemas/ActivityLevel"
+     },
+     "goal": {
+      "$ref": "#/components/schemas/Goal"
+     },
+     "target_weight_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Weight Kg"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "targets": {
+      "$ref": "#/components/schemas/StoredTargets"
+     },
+     "recommendation": {
+      "$ref": "#/components/schemas/RecommendationRead",
+      "description": "What the calculator suggests for the current metrics, for comparison"
+     },
+     "advisories": {
+      "items": {
+       "$ref": "#/components/schemas/AdvisoryRead"
+      },
+      "type": "array",
+      "title": "Advisories",
+      "description": "Non-blocking warnings about the current profile"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date_of_birth",
+     "age",
+     "sex",
+     "height_cm",
+     "weight_kg",
+     "bmi",
+     "activity_level",
+     "goal",
+     "target_weight_kg",
+     "timezone",
+     "targets",
+     "recommendation",
+     "updated_at"
+    ],
+    "title": "ProfileRead"
+   },
+   "ProfileUpsertRequest": {
+    "properties": {
+     "date_of_birth": {
+      "type": "string",
+      "format": "date",
+      "title": "Date Of Birth"
+     },
+     "sex": {
+      "$ref": "#/components/schemas/Sex"
+     },
+     "height_cm": {
+      "type": "number",
+      "maximum": 250.0,
+      "minimum": 100.0,
+      "title": "Height Cm"
+     },
+     "weight_kg": {
+      "type": "number",
+      "maximum": 300.0,
+      "minimum": 30.0,
+      "title": "Weight Kg"
+     },
+     "activity_level": {
+      "$ref": "#/components/schemas/ActivityLevel"
+     },
+     "goal": {
+      "$ref": "#/components/schemas/Goal"
+     },
+     "target_weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 300.0,
+        "minimum": 30.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Weight Kg"
+     },
+     "timezone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone",
+      "description": "IANA name; defaults to UTC for new profiles"
+     },
+     "manual_targets": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ManualTargetsInput"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Omit to have the server calculate targets from the metrics above."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "date_of_birth",
+     "sex",
+     "height_cm",
+     "weight_kg",
+     "activity_level",
+     "goal"
+    ],
+    "title": "ProfileUpsertRequest"
+   },
+   "RecommendationRead": {
+    "properties": {
+     "age": {
+      "type": "integer",
+      "title": "Age"
+     },
+     "bmi": {
+      "type": "number",
+      "title": "Bmi"
+     },
+     "bmr": {
+      "type": "integer",
+      "title": "Bmr",
+      "description": "Basal metabolic rate, kcal/day (Mifflin-St Jeor)"
+     },
+     "tdee": {
+      "type": "integer",
+      "title": "Tdee",
+      "description": "Estimated maintenance calories, kcal/day"
+     },
+     "targets": {
+      "$ref": "#/components/schemas/TargetValues"
+     },
+     "advisories": {
+      "items": {
+       "$ref": "#/components/schemas/AdvisoryRead"
+      },
+      "type": "array",
+      "title": "Advisories"
+     }
+    },
+    "type": "object",
+    "required": [
+     "age",
+     "bmi",
+     "bmr",
+     "tdee",
+     "targets",
+     "advisories"
+    ],
+    "title": "RecommendationRead"
+   },
+   "RefreshRequest": {
+    "properties": {
+     "refresh_token": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 20,
+      "title": "Refresh Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "refresh_token"
+    ],
+    "title": "RefreshRequest"
+   },
+   "RegisterRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "format": "password",
+      "title": "Password",
+      "writeOnly": true
+     },
+     "full_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Full Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "RegisterRequest"
+   },
+   "ResetPasswordRequest": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 20,
+      "title": "Token"
+     },
+     "new_password": {
+      "type": "string",
+      "format": "password",
+      "title": "New Password",
+      "writeOnly": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "token",
+     "new_password"
+    ],
+    "title": "ResetPasswordRequest"
+   },
+   "Sex": {
+    "type": "string",
+    "enum": [
+     "male",
+     "female",
+     "unspecified"
+    ],
+    "title": "Sex"
+   },
+   "StoredTargets": {
+    "properties": {
+     "calories": {
+      "type": "integer",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "water_ml": {
+      "type": "integer",
+      "title": "Water Ml"
+     },
+     "source": {
+      "$ref": "#/components/schemas/TargetSource",
+      "description": "'calculated' targets follow the metrics; 'manual_override' stay as set"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "water_ml",
+     "source"
+    ],
+    "title": "StoredTargets"
+   },
+   "TargetSource": {
+    "type": "string",
+    "enum": [
+     "calculated",
+     "manual_override"
+    ],
+    "title": "TargetSource"
+   },
+   "TargetValues": {
+    "properties": {
+     "calories": {
+      "type": "integer",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "water_ml": {
+      "type": "integer",
+      "title": "Water Ml"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "water_ml"
+    ],
+    "title": "TargetValues"
+   },
+   "TokenPair": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "refresh_token": {
+      "type": "string",
+      "title": "Refresh Token"
+     },
+     "token_type": {
+      "type": "string",
+      "title": "Token Type",
+      "default": "bearer"
+     },
+     "expires_in": {
+      "type": "integer",
+      "title": "Expires In",
+      "description": "Access token lifetime in seconds"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "refresh_token",
+     "expires_in"
+    ],
+    "title": "TokenPair"
+   },
+   "UserRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "full_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Full Name"
+     },
+     "profile_picture": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Picture"
+     },
+     "is_verified": {
+      "type": "boolean",
+      "title": "Is Verified"
+     },
+     "has_password": {
+      "type": "boolean",
+      "title": "Has Password",
+      "description": "False for accounts that only use Google sign-in"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "last_login_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Login At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "full_name",
+     "profile_picture",
+     "is_verified",
+     "has_password",
+     "created_at",
+     "last_login_at"
+    ],
+    "title": "UserRead"
+   },
+   "UserUpdate": {
+    "properties": {
+     "full_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Full Name"
+     }
+    },
+    "type": "object",
+    "title": "UserUpdate"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "VerifyEmailRequest": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 20,
+      "title": "Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "token"
+    ],
+    "title": "VerifyEmailRequest"
+   },
+   "WaterCreateRequest": {
+    "properties": {
+     "amount_ml": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Amount Ml",
+      "examples": [
+       250
+      ]
+     },
+     "consumed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consumed At",
+      "description": "Timezone-aware timestamp; defaults to now"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "amount_ml"
+    ],
+    "title": "WaterCreateRequest"
+   },
+   "WaterDayRead": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "total_ml": {
+      "type": "integer",
+      "title": "Total Ml"
+     },
+     "target_ml": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Ml"
+     },
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/WaterEntryRead"
+      },
+      "type": "array",
+      "title": "Entries"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "total_ml",
+     "target_ml",
+     "entries"
+    ],
+    "title": "WaterDayRead"
+   },
+   "WaterEntryRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "amount_ml": {
+      "type": "integer",
+      "title": "Amount Ml"
+     },
+     "consumed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Consumed At"
+     },
+     "local_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Local Date"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "amount_ml",
+     "consumed_at",
+     "local_date"
+    ],
+    "title": "WaterEntryRead"
+   },
+   "WaterSummary": {
+    "properties": {
+     "total_ml": {
+      "type": "integer",
+      "title": "Total Ml"
+     },
+     "target_ml": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Ml"
+     },
+     "remaining_ml": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remaining Ml"
+     },
+     "percent_of_target": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Percent Of Target"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total_ml",
+     "target_ml",
+     "remaining_ml",
+     "percent_of_target"
+    ],
+    "title": "WaterSummary"
+   },
+   "WeekAverages": {
+    "properties": {
+     "calories": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calories",
+      "description": "Average over days with at least one meal"
+     },
+     "protein_g": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Protein G",
+      "description": "Average over days with at least one meal"
+     },
+     "water_ml": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Water Ml",
+      "description": "Average over days with water logged"
+     },
+     "exercise_calories_burned": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exercise Calories Burned",
+      "description": "Average over days with exercise calories"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calories",
+     "protein_g",
+     "water_ml",
+     "exercise_calories_burned"
+    ],
+    "title": "WeekAverages"
+   },
+   "WeekDay": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "meal_count": {
+      "type": "integer",
+      "title": "Meal Count"
+     },
+     "calories": {
+      "type": "number",
+      "title": "Calories"
+     },
+     "protein_g": {
+      "type": "number",
+      "title": "Protein G"
+     },
+     "carbohydrates_g": {
+      "type": "number",
+      "title": "Carbohydrates G"
+     },
+     "fat_g": {
+      "type": "number",
+      "title": "Fat G"
+     },
+     "water_ml": {
+      "type": "integer",
+      "title": "Water Ml"
+     },
+     "exercise_calories_burned": {
+      "type": "number",
+      "title": "Exercise Calories Burned"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "meal_count",
+     "calories",
+     "protein_g",
+     "carbohydrates_g",
+     "fat_g",
+     "water_ml",
+     "exercise_calories_burned"
+    ],
+    "title": "WeekDay"
+   },
+   "WeekView": {
+    "properties": {
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "daily": {
+      "items": {
+       "$ref": "#/components/schemas/WeekDay"
+      },
+      "type": "array",
+      "title": "Daily",
+      "description": "Every day in the window, oldest first"
+     },
+     "days_logged": {
+      "type": "integer",
+      "title": "Days Logged",
+      "description": "Days with at least one meal"
+     },
+     "averages": {
+      "$ref": "#/components/schemas/WeekAverages"
+     },
+     "days_on_target": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days On Target",
+      "description": "Logged days within 10% of the calorie target; null without a profile"
+     },
+     "logging_streak_days": {
+      "type": "integer",
+      "title": "Logging Streak Days",
+      "description": "Consecutive days with a meal, up to the requested day (an empty in-progress day doesn't break it)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "days",
+     "start_date",
+     "end_date",
+     "daily",
+     "days_logged",
+     "averages",
+     "days_on_target",
+     "logging_streak_days"
+    ],
+    "title": "WeekView"
+   },
+   "WeightCreateRequest": {
+    "properties": {
+     "weight_kg": {
+      "type": "number",
+      "maximum": 300.0,
+      "minimum": 30.0,
+      "title": "Weight Kg",
+      "examples": [
+       72.4
+      ]
+     },
+     "recorded_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recorded At",
+      "description": "Timezone-aware timestamp; defaults to now"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "weight_kg"
+    ],
+    "title": "WeightCreateRequest"
+   },
+   "WeightEntryRead": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "weight_kg": {
+      "type": "number",
+      "title": "Weight Kg"
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     },
+     "local_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Local Date"
+     },
+     "advisories": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Advisories",
+      "description": "Non-blocking notes, e.g. LARGE_CHANGE"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "weight_kg",
+     "recorded_at",
+     "local_date"
+    ],
+    "title": "WeightEntryRead"
+   },
+   "WeightList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/WeightEntryRead"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "WeightList"
+   },
+   "WeightPoint": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "weight_kg": {
+      "type": "number",
+      "title": "Weight Kg",
+      "description": "Latest reading of that day"
+     },
+     "trend_kg": {
+      "type": "number",
+      "title": "Trend Kg",
+      "description": "Smoothed trend"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "weight_kg",
+     "trend_kg"
+    ],
+    "title": "WeightPoint"
+   },
+   "WeightTrend": {
+    "properties": {
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/WeightPoint"
+      },
+      "type": "array",
+      "title": "Points"
+     },
+     "latest_weight_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Weight Kg"
+     },
+     "latest_trend_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Trend Kg"
+     },
+     "change_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Kg",
+      "description": "Latest trend minus first reading in the window"
+     },
+     "weekly_rate_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weekly Rate Kg",
+      "description": "Least-squares kg per week; null with fewer than 3 days of data spanning 7 days"
+     },
+     "target_weight_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Weight Kg"
+     },
+     "remaining_to_target_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remaining To Target Kg",
+      "description": "Latest trend minus target"
+     },
+     "progress_percent": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress Percent"
+     },
+     "profile_weight_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Weight Kg",
+      "description": "Weight stored in the profile, which drives calorie targets"
+     },
+     "profile_weight_out_of_date": {
+      "type": "boolean",
+      "title": "Profile Weight Out Of Date",
+      "description": "True when the latest reading differs from the profile weight by 2 kg or more"
+     }
+    },
+    "type": "object",
+    "required": [
+     "days",
+     "start_date",
+     "end_date",
+     "points",
+     "latest_weight_kg",
+     "latest_trend_kg",
+     "change_kg",
+     "weekly_rate_kg",
+     "target_weight_kg",
+     "remaining_to_target_kg",
+     "progress_percent",
+     "profile_weight_kg",
+     "profile_weight_out_of_date"
+    ],
+    "title": "WeightTrend"
+   },
+   "WeightUpdateRequest": {
+    "properties": {
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 300.0,
+        "minimum": 30.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "recorded_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recorded At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "WeightUpdateRequest"
+   }
+  },
+  "securitySchemes": {
+   "HTTPBearer": {
+    "type": "http",
+    "description": "Access token from /auth/login",
+    "scheme": "bearer"
+   }
+  }
+ }
+}

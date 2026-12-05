@@ -1,0 +1,74 @@
+# Production-style overrides. Use together with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Secrets come from the environment / an untracked .env: nothing here has a usable default.
+# Required: JWT_SECRET_KEY, POSTGRES_PASSWORD, ALLOWED_HOSTS, CORS_ORIGINS, SMTP_HOST (+ creds),
+# FRONTEND_BASE_URL. Optional: GOOGLE_*, TRUSTED_PROXIES (your reverse proxy's address/CIDR).
+
+x-app-env: &app-env
+  APP_ENV: production
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nutribot}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nutribot}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY (32+ chars)}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:?set ALLOWED_HOSTS}
+  CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}
+  EMAIL_BACKEND: smtp
+  EMAIL_DISPATCH_MODE: celery
+  DOCS_ENABLED: ${DOCS_ENABLED:-false}
+
+services:
+  # One-shot release step: apply migrations before the API starts.
+  migrate:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    environment: *app-env
+    command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-server-header", "--no-proxy-headers"]
+    volumes: !reset []
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    environment: *app-env
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  web:
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Terminate TLS in front of this (Caddy, a cloud load balancer, ...) and forward
+    # X-Forwarded-Proto: https. Browsers only accept the Secure OAuth cookie over HTTPS.
+
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nutribot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-nutribot}
+
+  redis:
+    restart: unless-stopped
+    # Not published on the host; reachable only on the compose network. Add `--requirepass`
+    # (and put the password in REDIS_URL) if other containers share that network.
